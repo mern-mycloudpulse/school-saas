@@ -8,6 +8,7 @@ export default defineConfig(({ mode }) => {
   return {
     plugins: [react(), tailwindcss()],
     // The API is reached through the same address, so the login cookie stays first-party.
-    server: { port, strictPort: true, proxy: { '/api': `http://localhost:${api}` } },
+    // host: true also opens the app to phones and computers on the same network.
+    server: { host: true, port, strictPort: true, proxy: { '/api': `http://localhost:${api}` } },
   }
 })

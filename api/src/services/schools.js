@@ -69,7 +69,7 @@ async function inviteSchoolUser(user, school) {
   const { security } = await getSettings();
   const token = randomToken();
   await prisma.schoolUser.update({ where: { id: user.id }, data: { inviteTokenHash: sha256(token), inviteExpiresAt: new Date(Date.now() + security.inviteHours * 3_600_000) } });
-  const link = `${env.WEB_URL}/set-password/${token}`;
+  const link = `${env.SCHOOL_WEB_URL}/set-password/${token}`;
   const emailed = await notify("school_invite", user.email, { name: user.name, school: school.name, code: school.code, link, hours: security.inviteHours }, { schoolId: school.id });
   // The link is shown only when the email could not go out.
   return { emailed, link: emailed ? undefined : link };

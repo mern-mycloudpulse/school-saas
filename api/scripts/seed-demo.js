@@ -40,8 +40,10 @@ const SCHOOLS = [
 async function main() {
   if (process.env.DB_SCHEMA !== "demo") throw new Error("Sample data can only go into the demo copy");
   await seed();
-  if (await prisma.school.count()) return console.log("The demo copy already has sample data.");
   const passwordHash = await bcrypt.hash(DEMO_PASSWORD, 12);
+  // Lets the sample School Admins sign in too.
+  await prisma.schoolUser.updateMany({ where: { status: "ACTIVE", passwordHash: null }, data: { passwordHash } });
+  if (await prisma.school.count()) return console.log("The demo copy already has sample data.");
   const team = TEAM.map(([name, key, roles], i) => ({ id: id(), name, email: `${key}@demo.example`, phone: `90000000${10 + i}`, roles, status: "ACTIVE", passwordHash, lastReviewedAt: i % 2 ? ago(40) : null, createdAt: ago(340 - i * 20) }));
   await prisma.platformUser.createMany({ data: team });
   const who = Object.fromEntries(TEAM.map(([, key], i) => [key, team[i]]));
@@ -77,7 +79,7 @@ async function main() {
     D.reservedIdentifier.push({ value: code, kind: "CODE", schoolId: s }, { value: slug, kind: "SUBDOMAIN", schoolId: s });
     D.branch.push({ schoolId: s, name: "Main campus", city, isMain: true, createdAt: registered });
     if (i < 3) D.branch.push({ schoolId: s, name: "Junior wing", city, createdAt: addDays(registered, 20) });
-    D.schoolUser.push({ schoolId: s, name: `Principal ${name.split(" ")[0]}`, email: `principal@${slug}.example`, phone: `91234567${10 + i}`, designation: "Principal", isOwner: true, status: v ? "ACTIVE" : "INVITED", lastLoginAt: v && status !== "CANCELLED" ? ago(i % 6) : null, createdAt: registered });
+    D.schoolUser.push({ schoolId: s, name: `Principal ${name.split(" ")[0]}`, email: `principal@${slug}.example`, phone: `91234567${10 + i}`, designation: "Principal", isOwner: true, status: v ? "ACTIVE" : "INVITED", passwordHash: v ? passwordHash : null, lastLoginAt: v && status !== "CANCELLED" ? ago(i % 6) : null, createdAt: registered });
     const active = v && !["CANCELLED"].includes(status);
     D.schoolUsage.push({ schoolId: s, students, parents: Math.round(students * 1.6), teachers: Math.round(students / 24), staff: Math.round(students / 60), activeUsers: Math.round(students * 0.7), storageMb: students * 4, smsUsed: students * 2, modulesUsed: active ? ["dashboard", "student", "attendance", "fees"] : [], attendanceDays: active ? 20 - i : 0, lastActiveAt: active ? ago(status === "SUSPENDED" ? 21 : i % 5) : null });
     ONBOARDING.forEach(([key, label], sort) => {

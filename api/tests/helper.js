@@ -1,5 +1,5 @@
 // Tests always use the separate "test" schema and never send real email or payments.
-Object.assign(process.env, { DB_SCHEMA: "test", SMTP_USER: "", SMTP_APP_PASSWORD: "", RAZORPAY_KEY_ID: "", RAZORPAY_KEY_SECRET: "", RAZORPAY_WEBHOOK_SECRET: "test-secret", WEB_URL: "http://localhost:5174" });
+Object.assign(process.env, { DB_SCHEMA: "test", SMTP_USER: "", SMTP_APP_PASSWORD: "", RAZORPAY_KEY_ID: "", RAZORPAY_KEY_SECRET: "", RAZORPAY_WEBHOOK_SECRET: "test-secret", WEB_URL: "http://localhost:5174", SCHOOL_WEB_URL: "http://localhost:5173" });
 const crypto = require("node:crypto");
 const bcrypt = require("bcryptjs");
 const prisma = require("../src/config/prisma");

@@ -75,12 +75,12 @@ export function SetPassword() {
   const { token } = useParams()
   const [done, setDone] = useState(null)
   const { data, error } = useQuery({ queryKey: [`/auth/invite/${token}`], retry: false, staleTime: Infinity })
-  if (done) return <AuthShell title="Password saved" about={done === 'school' ? 'Your School Admin account is active. You can sign in when the school panel opens.' : 'You can sign in now.'}>{done === 'platform' && <Link to="/login" className="link text-sm">Go to sign in</Link>}</AuthShell>
+  if (done) return <AuthShell title="Password saved" about={done.kind === 'school' ? 'Your School Admin account is active.' : 'You can sign in now.'}>{done.kind === 'school' ? <a href={done.signIn} className="link text-sm">Go to School Admin sign in</a> : <Link to="/login" className="link text-sm">Go to sign in</Link>}</AuthShell>
   if (error) return <AuthShell title="This link does not work" about={error.message}><Link to="/login" className="link text-sm">Go to sign in</Link></AuthShell>
   if (!data) return <Loading />
   const save = async ({ password, again }) => {
     if (password !== again) throw new Error('The two passwords are not the same')
-    setDone((await post(`/auth/invite/${token}`, { password })).kind)
+    setDone(await post(`/auth/invite/${token}`, { password }))
   }
   return (
     <AuthShell title="Set your password" about={`${data.name}, this is for ${data.email} at ${data.school ?? data.platformName}.`}>

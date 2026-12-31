@@ -77,7 +77,7 @@ const NOTES = { info: 'border-blue-200 bg-blue-50 text-blue-900', warning: 'bord
 export const Note = ({ kind = 'info', children }) => <div className={`rounded-lg border px-4 py-3 text-sm ${NOTES[kind]}`}>{children}</div>
 export const CopyLink = ({ value }) => (
   <div className="flex gap-2"><input className="input font-mono text-xs" readOnly value={value} onFocus={(e) => e.target.select()} aria-label="Link" />
-    <Button icon={Copy} onClick={() => navigator.clipboard.writeText(value).then(() => toast('Copied'), () => toast('Select the link and copy it', 'info'))}>Copy</Button></div>
+    <Button icon={Copy} onClick={() => (navigator.clipboard?.writeText(value) ?? Promise.reject()).then(() => toast('Copied'), () => toast('Select the link and copy it', 'info'))}>Copy</Button></div>
 )
 
 /** Small "more actions" menu. items: [label, onClick, danger] */

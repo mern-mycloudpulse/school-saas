@@ -256,10 +256,64 @@ model SchoolUser {
   inviteTokenHash String?   @unique
   inviteExpiresAt DateTime?
   lastLoginAt     DateTime?
+  failedAttempts  Int       @default(0)
+  lockedAt        DateTime?
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
 
+  sessions    SchoolSession[]
+  challenges  SchoolLoginChallenge[]
+  loginEvents SchoolLoginEvent[]
+
   @@index([schoolId])
+}
+
+// School logins have their own tables, so a school session can never open the Super Admin panel.
+model SchoolSession {
+  id         String     @id @default(uuid()) @db.Uuid
+  userId     String     @db.Uuid
+  user       SchoolUser @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash  String     @unique
+  ip         String?
+  device     String?
+  lastSeenAt DateTime   @default(now())
+  expiresAt  DateTime
+  revokedAt  DateTime?
+  createdAt  DateTime   @default(now())
+
+  @@index([userId])
+}
+
+model SchoolLoginChallenge {
+  id         String     @id @default(uuid()) @db.Uuid
+  userId     String     @db.Uuid
+  user       SchoolUser @relation(fields: [userId], references: [id], onDelete: Cascade)
+  codeHash   String
+  attempts   Int        @default(0)
+  sends      Int        @default(1)
+  sentAt     DateTime   @default(now())
+  expiresAt  DateTime
+  consumedAt DateTime?
+  createdAt  DateTime   @default(now())
+
+  @@index([userId])
+}
+
+model SchoolLoginEvent {
+  id        BigInt      @id @default(autoincrement())
+  userId    String?     @db.Uuid
+  user      SchoolUser? @relation(fields: [userId], references: [id], onDelete: Cascade)
+  schoolId  String?     @db.Uuid
+  email     String
+  success   Boolean
+  reason    String
+  newDevice Boolean     @default(false)
+  ip        String?
+  device    String?
+  at        DateTime    @default(now())
+
+  @@index([userId])
+  @@index([schoolId, at])
 }
 
 model SchoolDocument {

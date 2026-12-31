@@ -1,10 +1,11 @@
 {
-  "name": "appsschool_web",
+  "name": "school-web",
   "private": true,
   "version": "0.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "demo": "vite --mode demo",
     "build": "vite build",
     "lint": "eslint .",
     "preview": "vite preview"

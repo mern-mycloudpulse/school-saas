@@ -11,6 +11,8 @@ const schema = z.object({
   PORT: z.coerce.number().int().positive().default(4000),
   // Address of the Super Admin website, used in email links and for CORS.
   WEB_URL: z.string().default("http://localhost:5174"),
+  // Address of the School Admin website.
+  SCHOOL_WEB_URL: z.string().default("http://localhost:5173"),
   // Empty means the real data. "demo" is a separate copy for trying things out.
   DB_SCHEMA: optional,
   DATABASE_URL: z

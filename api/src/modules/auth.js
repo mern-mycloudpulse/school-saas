@@ -176,34 +176,36 @@ async function sendPasswordLink(user, template) {
 }
 
 // One set-password page serves both team members and School Admins.
-async function findInvite(token) {
+async function findInvite(token, only) {
   const where = { inviteTokenHash: sha256(String(token)), inviteExpiresAt: { gt: new Date() }, status: { not: "DEACTIVATED" } };
-  const user = await prisma.platformUser.findFirst({ where });
+  const user = only === "school" ? null : await prisma.platformUser.findFirst({ where });
   if (user) return { kind: "platform", user };
   const schoolUser = await prisma.schoolUser.findFirst({ where, include: { school: true } });
   if (schoolUser) return { kind: "school", user: schoolUser };
   return fail(404, "This link has expired or was already used. Ask for a new one.");
 }
-r.get("/invite/:token", rateLimit(30, 10), async (req) => {
-  const { kind, user } = await findInvite(req.params.token);
+async function readInvite(token, only) {
+  const { kind, user } = await findInvite(token, only);
   const { security, branding } = await getSettings();
   return { kind, name: user.name, email: user.email, school: user.school?.name, minPassword: security.minPassword, platformName: branding.platformName };
-});
-r.post("/invite/:token", rateLimit(10, 10), async (req) => {
+}
+async function acceptInvite(req, only) {
   const { password } = z.object({ password: z.string() }).parse(req.body);
   const { security } = await getSettings();
-  const { kind, user } = await findInvite(req.params.token);
+  const { kind, user } = await findInvite(req.params.token, only);
   checkPassword(password, security.minPassword);
   const table = kind === "platform" ? prisma.platformUser : prisma.schoolUser;
   if (user.passwordHash && (await bcrypt.compare(password, user.passwordHash))) fail(400, "Choose a password you have not used before");
-  const data = { passwordHash: await bcrypt.hash(password, 12), status: "ACTIVE", inviteTokenHash: null, inviteExpiresAt: null };
-  if (kind === "platform") Object.assign(data, { failedAttempts: 0, lockedAt: null });
+  const data = { passwordHash: await bcrypt.hash(password, 12), status: "ACTIVE", inviteTokenHash: null, inviteExpiresAt: null, failedAttempts: 0, lockedAt: null };
   const done = await table.updateMany({ where: { id: user.id, inviteTokenHash: sha256(req.params.token) }, data });
   if (!done.count) fail(409, "This link was already used");
-  if (kind === "platform") await prisma.session.updateMany({ where: { userId: user.id, revokedAt: null }, data: { revokedAt: new Date() } });
-  else await completeStep(user.schoolId, "admin", { name: user.name });
+  const sessions = kind === "platform" ? prisma.session : prisma.schoolSession;
+  await sessions.updateMany({ where: { userId: user.id, revokedAt: null }, data: { revokedAt: new Date() } });
+  if (kind === "school") await completeStep(user.schoolId, "admin", { name: user.name });
   await audit({ id: kind === "platform" ? user.id : null, name: user.name, roles: user.roles ?? ["SCHOOL_ADMIN"], ip: req.ip, device: device(req) }, { action: "auth.set_password", entity: kind === "platform" ? "user" : "school_user", entityId: user.id, schoolId: user.schoolId });
-  return { kind };
-});
+  return { kind, signIn: kind === "school" ? env.SCHOOL_WEB_URL : undefined };
+}
+r.get("/invite/:token", rateLimit(30, 10), (req) => readInvite(req.params.token));
+r.post("/invite/:token", rateLimit(10, 10), (req) => acceptInvite(req));
 
-module.exports = { routes: r, sendPasswordLink };
+module.exports = { routes: r, sendPasswordLink, DUMMY, maskEmail, newCode, codeHash, checkPassword, readInvite, acceptInvite };

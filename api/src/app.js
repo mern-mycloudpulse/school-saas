@@ -5,6 +5,7 @@ const morgan = require("morgan");
 const { ZodError } = require("zod");
 const env = require("./config/env");
 const { authenticate } = require("./lib/auth");
+const { authenticateSchool, schoolGate } = require("./lib/schoolAuth");
 const { getSettings } = require("./lib/settings");
 const { AppError, fail } = require("./lib/util");
 const healthRoutes = require("./routes/health.routes");
@@ -14,7 +15,18 @@ const app = express();
 // Set TRUST_PROXY=1 when the API runs behind one proxy, so the real visitor address is used.
 if (process.env.TRUST_PROXY) app.set("trust proxy", Number(process.env.TRUST_PROXY));
 app.use(helmet());
-app.use(cors({ origin: env.WEB_URL, credentials: true }));
+// Each website may only talk to its own part of the API.
+const siteOf = (req) => (/^\/api\/school\//i.test(req.path) ? env.SCHOOL_WEB_URL : env.WEB_URL);
+// While developing, the same website may also be opened by this computer's network address, e.g. from a phone.
+const LAN = /^(10\.\d+|192\.168|172\.(1[6-9]|2\d|3[01]))\.\d+\.\d+$/;
+function allowedOrigin(req) {
+  const site = siteOf(req);
+  const { origin } = req.headers;
+  if (env.isProduction || !origin || !URL.canParse(origin)) return site;
+  const [a, b] = [new URL(origin), new URL(site)];
+  return LAN.test(a.hostname) && a.port === b.port && a.protocol === b.protocol ? origin : site;
+}
+app.use(cors((req, done) => done(null, { origin: allowedOrigin(req), credentials: true })));
 // Links in emails carry a one-time token, so it is kept out of the log.
 morgan.token("safe-url", (req) => req.originalUrl.replace(/(\/invite\/)[^/?]+/, "$1***"));
 app.use(morgan(":method :safe-url :status :response-time ms"));
@@ -23,15 +35,19 @@ app.use("/api/health", healthRoutes);
 app.use("/api/webhooks", require("./modules/billing").hook);
 
 app.use(express.json({ limit: "1mb" }));
-app.use("/api", (req, res, next) => {
+app.use((req, res, next) => {
   res.set("Cache-Control", "no-store");
   // Browsers cannot send these from another site without permission, which blocks forged requests.
-  if (!["GET", "HEAD"].includes(req.method) && req.headers.origin && req.headers.origin !== env.WEB_URL) fail(403, "This website is not allowed");
+  if (!["GET", "HEAD"].includes(req.method) && req.headers.origin && req.headers.origin !== allowedOrigin(req)) fail(403, "This website is not allowed");
   next();
 });
 
 app.use("/api/auth", require("./modules/auth").routes);
 app.use("/api/public", require("./modules/schools").open);
+
+// The School Admin app. Anything added after the gate needs a signed-in School Admin.
+app.use("/api/school/auth", require("./modules/schoolAuth").routes);
+app.use("/api/school", authenticateSchool, schoolGate, (req, res) => res.status(404).json({ status: "error", message: "Route not found" }));
 
 app.use("/api", authenticate, async (req, res, next) => {
   const { maintenance } = await getSettings();
