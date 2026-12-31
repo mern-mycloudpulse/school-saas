@@ -11,6 +11,7 @@
   h1, h2, h3 { @apply text-slate-900; }
   button:not(:disabled), select, summary { cursor: pointer; }
   :focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+  input[type='password']::-ms-reveal, input[type='password']::-ms-clear { display: none; }
   dialog { margin: auto; }
   dialog::backdrop { background: rgb(15 23 42 / 0.45); }
 }

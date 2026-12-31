@@ -1,5 +1,5 @@
 import { useEffect, useId, useState } from 'react'
-import { GraduationCap, LoaderCircle, TriangleAlert } from 'lucide-react'
+import { Eye, EyeOff, GraduationCap, LoaderCircle, TriangleAlert } from 'lucide-react'
 import { useBranding } from '../lib/me.js'
 
 const LOOKS = { primary: 'bg-brand text-brand-ink hover:opacity-90', plain: 'border border-slate-300 bg-white text-slate-700 hover:bg-slate-50' }
@@ -20,6 +20,24 @@ export const Problem = ({ message, retry }) => (
 const NOTES = { info: 'border-blue-200 bg-blue-50 text-blue-900', warning: 'border-amber-200 bg-amber-50 text-amber-900' }
 export const Note = ({ kind = 'info', children }) => <div role="status" className={`rounded-lg border px-4 py-3 text-sm ${NOTES[kind]}`}>{children}</div>
 
+function PasswordInput(props) {
+  const [show, setShow] = useState(false)
+  return (
+    <div className="relative">
+      <input {...props} type={show ? 'text' : 'password'} className="input pr-10" />
+      <button
+        type="button"
+        onClick={() => setShow((v) => !v)}
+        aria-label={show ? 'Hide password' : 'Show password'}
+        aria-pressed={show}
+        className="absolute inset-y-0 right-0 flex items-center rounded-r-lg px-3 text-slate-400 hover:text-slate-600"
+      >
+        {show ? <EyeOff size={16} aria-hidden /> : <Eye size={16} aria-hidden />}
+      </button>
+    </div>
+  )
+}
+
 /** A small form. fields: [{ name, label, type, hint, autoComplete, placeholder }]. All are required. */
 export function Form({ fields, submit, submitLabel, full }) {
   const id = useId()
@@ -37,13 +55,16 @@ export function Form({ fields, submit, submitLabel, full }) {
   }
   return (
     <form onSubmit={send} className="space-y-4">
-      {fields.map(({ name, label, hint, type = 'text', ...rest }) => (
-        <div key={name}>
-          <label htmlFor={id + name} className="mb-1 block text-sm font-medium text-slate-700">{label}</label>
-          <input id={id + name} name={name} type={type} required className="input" aria-invalid={state.field === name} aria-describedby={hint && `${id}${name}-h`} {...rest} />
-          {hint && <p id={`${id}${name}-h`} className="mt-1 text-xs text-slate-500">{hint}</p>}
-        </div>
-      ))}
+      {fields.map(({ name, label, hint, type = 'text', ...rest }) => {
+        const inputProps = { id: id + name, name, required: true, 'aria-invalid': state.field === name, 'aria-describedby': hint && `${id}${name}-h`, ...rest }
+        return (
+          <div key={name}>
+            <label htmlFor={id + name} className="mb-1 block text-sm font-medium text-slate-700">{label}</label>
+            {type === 'password' ? <PasswordInput {...inputProps} /> : <input {...inputProps} type={type} className="input" />}
+            {hint && <p id={`${id}${name}-h`} className="mt-1 text-xs text-slate-500">{hint}</p>}
+          </div>
+        )
+      })}
       {state.error && <p role="alert" className="text-sm text-red-700">{state.error}</p>}
       <Button type="submit" look="primary" busy={state.busy} className={full ? 'w-full' : ''}>{submitLabel}</Button>
     </form>

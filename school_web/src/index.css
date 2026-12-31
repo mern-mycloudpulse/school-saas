@@ -11,6 +11,7 @@
   h1, h2, h3 { @apply text-slate-900; }
   button:not(:disabled) { cursor: pointer; }
   :focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+  input[type='password']::-ms-reveal, input[type='password']::-ms-clear { display: none; }
 }
 @layer components {
   .input { @apply w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400; }

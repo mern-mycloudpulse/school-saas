@@ -1,6 +1,6 @@
 import { useId, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { X } from 'lucide-react'
+import { Eye, EyeOff, X } from 'lucide-react'
 import { words } from '../lib/format.js'
 
 const asOption = (o) => (typeof o === 'object' ? o : { value: o, label: words(o) })
@@ -63,6 +63,7 @@ function RowsInput({ columns, value, onChange, add }) {
 
 export function Field({ field, values, set, invalid }) {
   const id = useId()
+  const [show, setShow] = useState(false)
   const { name, label, type = 'text', required, hint, placeholder, half, min, max } = field
   const { list, loading } = useOptions(field.options, values)
   const value = values[name]
@@ -92,11 +93,23 @@ export function Field({ field, values, set, invalid }) {
       </div>
     )
   else {
-    const kind = { money: 'number', datetime: 'datetime-local' }[type] ?? type
+    const isPassword = type === 'password'
+    const kind = isPassword ? (show ? 'text' : 'password') : ({ money: 'number', datetime: 'datetime-local' }[type] ?? type)
     input = (
       <div className="relative">
         {type === 'money' && <span className="absolute inset-y-0 left-3 flex items-center text-sm text-slate-500">₹</span>}
-        <input {...common} className={`input ${type === 'money' ? 'pl-7' : ''} ${type === 'color' ? 'h-10 max-w-20 p-1' : ''}`} type={kind} min={min ?? (kind === 'number' ? 0 : undefined)} max={max} step={type === 'money' ? '0.01' : undefined} autoComplete={field.autoComplete ?? 'off'} value={value ?? ''} onChange={(e) => change(e.target.value)} />
+        <input {...common} className={`input ${type === 'money' ? 'pl-7' : ''} ${isPassword ? 'pr-10' : ''} ${type === 'color' ? 'h-10 max-w-20 p-1' : ''}`} type={kind} min={min ?? (kind === 'number' ? 0 : undefined)} max={max} step={type === 'money' ? '0.01' : undefined} autoComplete={field.autoComplete ?? 'off'} value={value ?? ''} onChange={(e) => change(e.target.value)} />
+        {isPassword && (
+          <button
+            type="button"
+            onClick={() => setShow((v) => !v)}
+            aria-label={show ? 'Hide password' : 'Show password'}
+            aria-pressed={show}
+            className="absolute inset-y-0 right-0 flex items-center rounded-r-lg px-3 text-slate-400 hover:text-slate-600 disabled:pointer-events-none disabled:opacity-50"
+          >
+            {show ? <EyeOff size={16} aria-hidden /> : <Eye size={16} aria-hidden />}
+          </button>
+        )}
       </div>
     )
   }
