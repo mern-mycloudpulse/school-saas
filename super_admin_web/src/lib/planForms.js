@@ -3,12 +3,12 @@ import { date, money } from './format.js'
 
 export const CYCLES = ['MONTHLY', 'QUARTERLY', 'ANNUAL']
 const plans = (filter) => ({ url: '/plans', map: (list) => list.filter(filter).map((p) => ({ value: p.id, label: `${p.name} (${money(p.current.monthly)} a month)${p.isCustom ? ', custom' : ''}` })) })
-const sellable = (schoolId) => plans((p) => p.status === 'PUBLISHED' && (!p.schoolId || p.schoolId === schoolId))
+const sellable = (schoolId) => plans((p) => p.status === 'PUBLISHED' && !p.isTrial && (!p.schoolId || p.schoolId === schoolId))
 const planField = (schoolId, label = 'Plan') => ({ name: 'planId', label, type: 'select', required: true, options: sellable(schoolId), hint: 'Only published plans are listed' })
 const cycle = { name: 'cycle', label: 'Billing cycle', type: 'select', options: CYCLES, required: true, value: 'ANNUAL' }
 
 export const planActions = {
-  trial: (s) => act({ title: `Start trial for ${s.name}`, url: `/subscriptions/${s.id}/trial`, submitLabel: 'Start trial', done: 'Trial started', fields: [planField(s.id), { name: 'reason', label: 'Note' }] }),
+  trial: (s) => act({ title: `Start trial for ${s.name}`, url: `/subscriptions/${s.id}/trial`, submitLabel: 'Start trial', done: 'Trial started', fields: [{ ...planField(s.id, 'What the school can use'), required: false, none: 'Free Trial plan', hint: 'Choose another plan only if this school should try that one' }, { name: 'reason', label: 'Note' }] }),
   extend: (s) => act({ title: 'Extend trial', url: `/subscriptions/${s.id}/extend`, submitLabel: 'Extend', done: 'Trial extended', fields: [{ name: 'days', label: 'Extra days', type: 'number', required: true, min: 1, max: 90 }, REASON] }),
   assign: (s, after) => act({
     title: `Assign a paid plan to ${s.name}`, url: `/subscriptions/${s.id}/assign`, submitLabel: 'Create invoice', done: 'Invoice sent. The plan starts when it is paid.', after,

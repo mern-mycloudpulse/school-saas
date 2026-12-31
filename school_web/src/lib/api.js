@@ -1,7 +1,9 @@
 import axios from 'axios'
 import { QueryClient } from '@tanstack/react-query'
 
-export const http = axios.create({ baseURL: '/api/school', withCredentials: true })
+// While developing, Vite passes /api on to VITE_API_URL. A built website calls that address itself.
+const API = import.meta.env.DEV ? '' : (import.meta.env.VITE_API_URL ?? '').replace(/\/+$/, '')
+export const http = axios.create({ baseURL: `${API}/api/school`, withCredentials: true })
 
 export const queryClient = new QueryClient({
   defaultOptions: {

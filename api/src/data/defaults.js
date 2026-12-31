@@ -57,7 +57,10 @@ const standard = MODULES.filter((m) => m.group === "STANDARD").map((m) => m.key)
 
 const rs = (n) => n * 100;
 // Prices and limits are examples. Plans start as drafts, so nothing is sold until the Owner publishes them.
+// The free trial is a plan like the others, but it cannot be sold. Its key never changes.
+const TRIAL_PLAN = "trial";
 const PLANS = [
+  { key: TRIAL_PLAN, name: "Free Trial", description: "What a school can use during its free trial", status: "PUBLISHED", sort: 0, monthly: 0, quarterly: 0, annual: 0, setupFee: 0, students: 300, staff: 30, branches: 1, storageGb: 5, smsCredits: 1000, modules: [...core, "admission", "staff", "attendance", "fees", "communication", "reports"] },
   { key: "starter", name: "Starter", description: "For small schools", sort: 1, monthly: rs(1999), quarterly: rs(5699), annual: rs(19990), setupFee: 0, students: 300, staff: 30, branches: 1, storageGb: 5, smsCredits: 1000, modules: [...core, "admission", "staff", "attendance", "fees", "communication", "reports"] },
   { key: "standard", name: "Standard", description: "For mid-size schools", sort: 2, monthly: rs(4999), quarterly: rs(14249), annual: rs(49990), setupFee: rs(5000), students: 1000, staff: 100, branches: 2, storageGb: 25, smsCredits: 5000, modules: [...core, ...standard] },
   { key: "premium", name: "Premium", description: "For large or multi-branch schools", sort: 3, supportLevel: "PRIORITY", whiteLabel: true, monthly: rs(9999), quarterly: rs(28499), annual: rs(99990), setupFee: rs(10000), students: 5000, staff: 500, branches: 10, storageGb: 100, smsCredits: 20000, modules: MODULES.map((m) => m.key) },
@@ -118,4 +121,4 @@ const INTEGRATIONS = [
   { key: "monitoring", name: "Monitoring and error tracking", purpose: "Uptime and errors" },
 ];
 
-module.exports = { SETTINGS, CRITICAL_SETTINGS, SETTING_PERMISSION, MODULES, PLANS, ADDONS, ONBOARDING, TEMPLATES, INTEGRATIONS };
+module.exports = { SETTINGS, CRITICAL_SETTINGS, SETTING_PERMISSION, MODULES, PLANS, TRIAL_PLAN, ADDONS, ONBOARDING, TEMPLATES, INTEGRATIONS };

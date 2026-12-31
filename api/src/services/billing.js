@@ -5,6 +5,7 @@ const { changeStatus, completeStep } = require("./schools");
 const { schoolAccess, LIMITS } = require("./modules");
 const { audit } = require("../lib/audit");
 const { getSettings } = require("../lib/settings");
+const { TRIAL_PLAN } = require("../data/defaults");
 const { onApproved } = require("../lib/approvals");
 const { notifySchool, later } = require("../lib/mail");
 const { fail, addDays, addMonths, financialYear, rupees, showDate, DAY } = require("../lib/util");
@@ -33,6 +34,13 @@ const loadSub = (schoolId, db = prisma) => db.subscription.findUnique({ where: {
 async function currentVersion(planId, at = new Date()) {
   const v = await prisma.planVersion.findFirst({ where: { planId, effectiveFrom: { lte: at } }, orderBy: { version: "desc" }, include: { plan: true } });
   return v ?? fail(404, "Plan not found");
+}
+
+/** A plan that can be sold. The free trial cannot. */
+async function paidVersion(planId, at) {
+  const v = await currentVersion(planId, at);
+  if (v.plan.key === TRIAL_PLAN) fail(409, "The free trial plan cannot be sold. Choose a paid plan.");
+  return v;
 }
 
 async function subEvent(schoolId, type, detail, before, after, actor, reason) {
@@ -315,8 +323,10 @@ async function startTrial(school, planId, actor, reason) {
   const existing = await prisma.subscription.findUnique({ where: { schoolId: school.id } });
   if (existing?.trialUsed) fail(409, "This school already used its trial");
   if (existing && existing.status !== "PENDING") fail(409, "This school already has a subscription");
+  // Without a chosen plan, the school gets the free trial plan.
+  const id = planId ?? (await prisma.plan.findUnique({ where: { key: TRIAL_PLAN } }))?.id ?? fail(404, "The free trial plan is missing. Run npm run db:seed.");
   if (!school.verifiedAt && !school.goLiveException) fail(409, "Verify the school first, or ask the Owner for an exception");
-  const version = await currentVersion(planId);
+  const version = await currentVersion(id);
   if (version.plan.status !== "PUBLISHED") fail(409, "Publish the plan first");
   const trialEndsAt = addDays(new Date(), subscriptions.trialDays);
   const data = { planVersionId: version.id, status: "TRIAL", trialUsed: true, trialEndsAt };
@@ -343,7 +353,7 @@ async function assignPlan(school, { planId, cycle, addOnIds = [], couponCode, di
   if (existing && PAYING.includes(existing.status)) fail(409, "This school already has an active plan. Use upgrade or downgrade.");
   if (!school.verifiedAt && !school.goLiveException) fail(409, "Verify the school first, or ask the Owner for an exception");
   if (await prisma.invoice.count({ where: { schoolId: school.id, type: "SUBSCRIPTION", status: { in: OPEN } } })) fail(409, "There is already an unpaid subscription invoice for this school");
-  const version = await currentVersion(planId);
+  const version = await paidVersion(planId);
   if (version.plan.status !== "PUBLISHED") fail(409, "Publish the plan first");
   if (version.plan.isCustom && version.plan.schoolId !== school.id) fail(409, "This custom plan belongs to another school");
   const addOns = await prisma.addOn.findMany({ where: { id: { in: addOnIds }, active: true } });
@@ -379,7 +389,7 @@ async function requirePaying(schoolId) {
 
 async function quoteUpgrade(schoolId, planId) {
   const sub = await requirePaying(schoolId);
-  const version = await currentVersion(planId);
+  const version = await paidVersion(planId);
   if (version.plan.status !== "PUBLISHED") fail(409, "Publish the plan first");
   if (version.plan.isCustom && version.plan.schoolId !== schoolId) fail(409, "This custom plan belongs to another school");
   const diff = planPrice(version, sub.cycle) - planPrice(sub.planVersion, sub.cycle);
@@ -400,7 +410,7 @@ async function upgrade(schoolId, planId, actor, reason) {
 
 async function downgrade(schoolId, planId, cycle, actor, reason) {
   const sub = await requirePaying(schoolId);
-  const version = await currentVersion(planId, sub.periodEnd);
+  const version = await paidVersion(planId, sub.periodEnd);
   if (version.plan.status !== "PUBLISHED") fail(409, "Publish the plan first");
   if (await prisma.invoice.count({ where: { schoolId, type: "RENEWAL", status: { in: OPEN } } })) fail(409, "The renewal invoice is already issued. Cancel it with a credit note first.");
   const [usage, branches] = await Promise.all([prisma.schoolUsage.findUnique({ where: { schoolId } }), prisma.branch.count({ where: { schoolId } })]);

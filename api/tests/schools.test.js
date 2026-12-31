@@ -25,6 +25,35 @@ test("school registration, verification and trial", async () => {
   assert.equal(live.access.modules.find((m) => m.key === "transport").available, false);
   assert.equal((await admin.post(`/subscriptions/${id}/trial`, { planId: plans.starter })).status, 409, "one trial per school");
 });
+test("the free trial is its own plan with its own modules", async () => {
+  const admin = await h.user(["ADMIN"]);
+  const owner = await h.user(["OWNER"]);
+  const find = async () => h.ok(await owner.get("/plans")).find((p) => p.isTrial);
+  const trialOf = async (id) => h.ok(await admin.get(`/schools/${id}`)).access;
+  const has = (access, key) => access.modules.find((m) => m.key === key).available;
+  const plan = await find();
+  assert.equal(plan.status, "PUBLISHED");
+  assert.ok(plan.trialDays > 0);
+  const [first, second] = [await h.verifiedSchool(admin), await h.verifiedSchool(admin)];
+
+  const { monthly, quarterly, annual, setupFee, students, staff, branches, storageGb, smsCredits, modules } = plan.current;
+  const body = { name: plan.name, description: plan.description, supportLevel: plan.supportLevel, whiteLabel: plan.whiteLabel, monthly, quarterly, annual, setupFee, students, staff, branches, storageGb, smsCredits };
+  const save = (change) => owner.put(`/plans/${plan.id}`, { ...body, modules, reason: "Trial test", ...change });
+  h.ok(await save({ modules: modules.filter((k) => k !== "library") }));
+  h.ok(await admin.post(`/subscriptions/${first}/trial`, {}));
+  assert.equal(has(await trialOf(first), "library"), false);
+
+  h.ok(await save({ modules: [...new Set([...modules, "library"])], students: 120, monthly: 50000 }));
+  assert.equal((await find()).current.monthly, 0, "a trial has no price");
+  h.ok(await admin.post(`/subscriptions/${second}/trial`, {}));
+  const later = await trialOf(second);
+  assert.equal(has(later, "library"), true);
+  assert.equal(later.limits.students, 120);
+  assert.equal(has(await trialOf(first), "library"), false, "running trials keep what they started with");
+
+  assert.equal((await admin.post(`/subscriptions/${first}/assign`, { planId: plan.id, cycle: "MONTHLY" })).status, 409, "a trial cannot be sold");
+  assert.equal((await owner.post(`/plans/${plan.id}/status`, { status: "RETIRED" })).status, 409);
+});
 test("the School Admin sets a password from a one-time link", async () => {
   const admin = await h.user(["ADMIN"]);
   const s = h.ok(await admin.post("/schools", h.schoolBody()));

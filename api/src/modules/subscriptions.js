@@ -7,6 +7,7 @@ const { getSettings } = require("../lib/settings");
 const { requestApproval, onApproved } = require("../lib/approvals");
 const { changeStatus } = require("../services/schools");
 const B = require("../services/billing");
+const { TRIAL_PLAN } = require("../data/defaults");
 
 const r = router();
 const slug = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40);
@@ -30,9 +31,10 @@ async function checkModules(keys) {
 r.get("/plans", allow("subscriptions.view", "modules.view"), async (req) => {
   const plans = await prisma.plan.findMany({ include: { versions: { orderBy: { version: "desc" }, include: { _count: { select: { subscriptions: true } } } } }, orderBy: [{ isCustom: "asc" }, { sort: "asc" }] });
   const now = new Date();
+  const { subscriptions } = await getSettings();
   return plans.map((p) => {
     const current = p.versions.find((v) => v.effectiveFrom <= now) ?? p.versions.at(-1);
-    return { ...p, current, upcoming: p.versions.find((v) => v.effectiveFrom > now) ?? null, schools: p.versions.reduce((n, v) => n + v._count.subscriptions, 0) };
+    return { ...p, isTrial: p.key === TRIAL_PLAN, trialDays: p.key === TRIAL_PLAN ? subscriptions.trialDays : undefined, current, upcoming: p.versions.find((v) => v.effectiveFrom > now) ?? null, schools: p.versions.reduce((n, v) => n + v._count.subscriptions, 0) };
   });
 });
 const planBody = terms.extend({ name: text(60), description: text(200), supportLevel: z.enum(["STANDARD", "PRIORITY"]), whiteLabel: z.boolean().default(false) });
@@ -51,6 +53,7 @@ r.put("/plans/:id", allow("plans.edit"), async (req) => {
   v.modules = await checkModules(v.modules);
   const plan = await prisma.plan.findUnique({ where: { id: uuid.parse(req.params.id) }, include: { versions: { orderBy: { version: "desc" }, take: 1, include: { _count: { select: { subscriptions: true } } } } } });
   if (!plan) fail(404, "Plan not found");
+  if (plan.key === TRIAL_PLAN) Object.assign(v, { monthly: 0, quarterly: 0, annual: 0, setupFee: 0 });
   const last = plan.versions[0];
   const from = effectiveFrom && effectiveFrom > new Date() ? effectiveFrom : new Date();
   if (last.effectiveFrom > new Date()) fail(409, "A change is already scheduled for this plan");
@@ -63,6 +66,7 @@ r.put("/plans/:id", allow("plans.edit"), async (req) => {
 r.post("/plans/:id/status", allow("plans.edit"), async (req) => {
   const { status } = z.object({ status: z.enum(["PUBLISHED", "RETIRED"]) }).parse(req.body);
   const plan = await prisma.plan.findUnique({ where: { id: uuid.parse(req.params.id) } });
+  if (plan.key === TRIAL_PLAN) fail(409, "The free trial plan is always on");
   await prisma.plan.update({ where: { id: plan.id }, data: { status } });
   await audit(req.actor, { action: `plans.${status === "RETIRED" ? "retire" : "publish"}`, entity: "plan", entityId: plan.id, before: { status: plan.status }, after: { status } });
 });
@@ -147,7 +151,7 @@ r.get("/subscriptions/:schoolId/history", allow("subscriptions.view"), async (re
 });
 
 r.post("/subscriptions/:schoolId/trial", allow("subscriptions.assign"), async (req) => {
-  const b = z.object({ planId: uuid, reason: optionalText(300) }).parse(req.body);
+  const b = z.object({ planId: uuid.nullish(), reason: optionalText(300) }).parse(req.body);
   await B.startTrial(await schoolFor(req, uuid.parse(req.params.schoolId)), b.planId, req.actor, b.reason);
 });
 r.post("/subscriptions/:schoolId/extend", allow("subscriptions.assign"), async (req) => {

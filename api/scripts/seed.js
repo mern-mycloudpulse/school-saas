@@ -22,8 +22,8 @@ async function seed() {
   await prisma.integration.createMany({ data: D.INTEGRATIONS, ...skip });
   for (const p of D.PLANS) {
     if (await prisma.plan.findUnique({ where: { key: p.key } })) continue;
-    const { key, name, description, sort, supportLevel, whiteLabel, ...version } = p;
-    await prisma.plan.create({ data: { key, name, description, sort, supportLevel, whiteLabel, versions: { create: { version: 1, createdBy: "System", ...version } } } });
+    const { key, name, description, sort, status, supportLevel, whiteLabel, ...version } = p;
+    await prisma.plan.create({ data: { key, name, description, sort, status, supportLevel, whiteLabel, versions: { create: { version: 1, createdBy: "System", ...version } } } });
   }
 }
 
