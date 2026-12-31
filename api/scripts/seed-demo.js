@@ -23,18 +23,18 @@ const TEAM = [
 // name, city, state, board, status, plan, cycle, days since start, students
 const SCHOOLS = [
   ["Green Valley Public School", "Pune", "Maharashtra", "CBSE", "ACTIVE", "standard", "ANNUAL", 330, 940],
-  ["St. Mary's Convent School", "Nagpur", "Maharashtra", "ICSE", "ACTIVE", "premium", "ANNUAL", 210, 2140],
-  ["Sunrise International School", "Bengaluru", "Karnataka", "IB", "ACTIVE", "premium", "QUARTERLY", 170, 1310],
-  ["Little Flowers Primary School", "Indore", "Madhya Pradesh", "State Board", "ACTIVE", "starter", "MONTHLY", 128, 262],
-  ["Vidya Mandir High School", "Chennai", "Tamil Nadu", "State Board", "ACTIVE", "standard", "QUARTERLY", 95, 610],
+  ["St. Mary's Convent School", "Nagpur", "Maharashtra", "CBSE", "ACTIVE", "premium", "ANNUAL", 210, 2140],
+  ["Sunrise International School", "Bengaluru", "Karnataka", "CBSE", "ACTIVE", "premium", "QUARTERLY", 170, 1310],
+  ["Little Flowers Primary School", "Indore", "Madhya Pradesh", "CBSE", "ACTIVE", "starter", "MONTHLY", 128, 262],
+  ["Vidya Mandir High School", "Chennai", "Tamil Nadu", "CBSE", "ACTIVE", "standard", "QUARTERLY", 95, 610],
   ["Delhi Scholars Academy", "Delhi", "Delhi", "CBSE", "GRACE", "standard", "MONTHLY", 94, 720],
-  ["Riverdale School", "Kochi", "Kerala", "ICSE", "SUSPENDED", "starter", "MONTHLY", 160, 180],
+  ["Riverdale School", "Kochi", "Kerala", "CBSE", "SUSPENDED", "starter", "MONTHLY", 160, 180],
   ["Heritage Global School", "Jaipur", "Rajasthan", "CBSE", "TRIAL", "standard", "ANNUAL", 10, 450],
   ["Blue Bells School", "Lucknow", "Uttar Pradesh", "CBSE", "TRIAL", "starter", "MONTHLY", 4, 120],
   ["Horizon Public School", "Surat", "Gujarat", "CBSE", "VERIFIED", null, null, 6, 0],
-  ["New Era School", "Bhopal", "Madhya Pradesh", "State Board", "PENDING_VERIFICATION", null, null, 3, 0],
+  ["New Era School", "Bhopal", "Madhya Pradesh", "CBSE", "PENDING_VERIFICATION", null, null, 3, 0],
   ["Shanti Niketan Vidyalaya", "Hyderabad", "Telangana", "CBSE", "REGISTERED", null, null, 1, 0],
-  ["Oakwood School", "Mumbai", "Maharashtra", "Cambridge", "CANCELLED", "starter", "MONTHLY", 200, 95],
+  ["Oakwood School", "Mumbai", "Maharashtra", "CBSE", "CANCELLED", "starter", "MONTHLY", 200, 95],
 ];
 
 async function main() {

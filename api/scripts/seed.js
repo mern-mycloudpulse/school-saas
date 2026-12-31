@@ -2,6 +2,7 @@
 const prisma = require("../src/config/prisma");
 const { ROLES } = require("../src/data/permissions");
 const D = require("../src/data/defaults");
+const { FIRST_RULES } = require("../src/data/rules");
 
 async function seed() {
   for (const r of ROLES) {
@@ -14,6 +15,7 @@ async function seed() {
   await prisma.settingVersion.createMany({
     data: Object.entries(D.SETTINGS).map(([key, value]) => ({ key, value, version: 1, reason: "Starting value", by: "System" })), ...skip,
   });
+  await prisma.ruleVersion.createMany({ data: FIRST_RULES, ...skip });
   await prisma.erpModule.createMany({ data: D.MODULES.map((m, i) => ({ ...m, sort: i })), ...skip });
   await prisma.addOn.createMany({ data: D.ADDONS, ...skip });
   await prisma.template.createMany({ data: D.TEMPLATES, ...skip });

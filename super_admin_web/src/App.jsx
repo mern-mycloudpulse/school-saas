@@ -14,6 +14,7 @@ const modules = () => import('./pages/Modules.jsx')
 const support = () => import('./pages/Support.jsx')
 const reports = () => import('./pages/Reports.jsx')
 const notices = () => import('./pages/Notifications.jsx')
+const rules = () => import('./pages/Rules.jsx')
 const settings = () => import('./pages/Settings.jsx')
 
 const Register = page(() => import('./pages/Register.jsx'))
@@ -46,6 +47,13 @@ const PAGES = [
   ['/modules/exceptions', page(modules, 'Exceptions'), ['modules.view']],
   ['/modules/bulk', page(modules, 'Bulk'), ['modules.catalog']],
   ['/modules/features', page(modules, 'Features'), ['modules.view']],
+  ['/masters', page(() => import('./pages/Masters.jsx')), ['rules.view']],
+  ['/masters/board-rules', page(rules, 'BoardRules'), ['rules.view']],
+  ['/masters/board-rules/states', page(rules, 'StateRules'), ['rules.view']],
+  ['/masters/board-rules/states/:state', page(rules, 'StateRule'), ['rules.view']],
+  ['/masters/board-rules/states/:state/edit', page(rules, 'EditRules'), ['rules.edit']],
+  ['/masters/board-rules/:board', page(rules, 'BoardRules'), ['rules.view']],
+  ['/masters/board-rules/:board/edit', page(rules, 'EditRules'), ['rules.edit']],
   ['/support', page(support, 'Tickets'), ['support.view']],
   ['/support/incidents', page(support, 'Incidents'), ['support.view']],
   ['/support/articles', page(support, 'Articles'), ['support.view']],

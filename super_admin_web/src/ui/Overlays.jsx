@@ -29,7 +29,7 @@ function FormDialog({ dialog }) {
   const set = (name, v) => setValues((old) => ({ ...old, [name]: v }))
   const send = async (e) => {
     e.preventDefault()
-    const missing = visible(fields, values).find((f) => f.required && ['search', 'many', 'checks'].includes(f.type) && !values[f.name]?.length)
+    const missing = visible(fields, values).find((f) => f.required && ['search', 'many', 'checks', 'rows'].includes(f.type) && !values[f.name]?.length)
     if (missing) return setState({ error: `Choose: ${missing.label}`, field: missing.name })
     setState({ busy: true })
     try {

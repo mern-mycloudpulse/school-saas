@@ -9,6 +9,7 @@ const { requestApproval } = require("../lib/approvals");
 const { notify, notifySchool, notifyTeam, later } = require("../lib/mail");
 const { rawFile, saveFile, sendFile } = require("../lib/files");
 const { ONBOARDING } = require("../data/defaults");
+const { BOARDS } = require("../data/rules");
 const { changeStatus, completeStep, inviteSchoolUser } = require("../services/schools");
 const { computeAccess, accessInclude } = require("../services/modules");
 const { mrrOf, subInclude } = require("../services/billing");
@@ -17,12 +18,11 @@ const r = router();
 const open = router(); // public registration, no sign-in
 
 const TYPES = ["Pre-school", "Primary", "Secondary", "Senior Secondary", "K-12", "Other"];
-const BOARDS = ["CBSE", "ICSE", "State Board", "IB", "Cambridge", "Other"];
 const SUSPEND_REASONS = ["Non-payment", "Policy violation", "Security issue", "School request"];
 
 const count = z.coerce.number().int().min(0).max(100_000).default(0);
 const details = {
-  name: text(150), type: z.enum(TYPES), board: z.enum(BOARDS), registrationNumber: optionalText(60),
+  name: text(150), type: z.enum(TYPES), board: z.enum(BOARDS).default(BOARDS[0]), registrationNumber: optionalText(60),
   address: text(300), city: text(80), state: text(80), pincode: optionalText(10), phone, email, website: optionalText(200),
   approxStudents: count, approxStaff: count, planInterest: optionalText(60),
   billingName: optionalText(150), billingAddress: optionalText(300),

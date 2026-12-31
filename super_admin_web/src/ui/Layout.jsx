@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { Bell, Blocks, ChartColumn, CircleCheckBig, CreditCard, GraduationCap, House, LifeBuoy, LogOut, Menu as MenuIcon, Repeat, School, ScrollText, Settings, UserRound, Users, X } from 'lucide-react'
+import { Bell, Blocks, ChartColumn, CircleCheckBig, CreditCard, Database, GraduationCap, House, LifeBuoy, LogOut, Menu as MenuIcon, Repeat, School, ScrollText, Settings, UserRound, Users, X } from 'lucide-react'
 import { http, queryClient } from '../lib/api.js'
 import { useMe } from '../lib/me.js'
 
@@ -13,6 +13,7 @@ const MENU = [
   ['Subscriptions', '/subscriptions', Repeat, ['subscriptions.view']],
   ['Billing', '/billing', CreditCard, ['billing.status']],
   ['Modules', '/modules', Blocks, ['modules.view']],
+  ['Masters', '/masters', Database, ['rules.view']],
   ['Support', '/support', LifeBuoy, ['support.view']],
   ['Reports', '/reports', ChartColumn, REPORTS],
   ['Notifications', '/notifications', Bell, ['notifications.view']],

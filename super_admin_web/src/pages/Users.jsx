@@ -124,7 +124,7 @@ const MONEY = ['amount', 'refundAmount', 'monthly', 'quarterly', 'annual', 'setu
 const text = (k, v) => (v === null || v === undefined || v === '' ? '–' : typeof v === 'boolean' ? (v ? 'Yes' : 'No') : MONEY.includes(k) ? money(v) : Array.isArray(v) ? v.map((x) => (typeof x === 'object' ? JSON.stringify(x) : x)).join(', ') || '–' : typeof v === 'object' ? JSON.stringify(v) : /^\d{4}-\d\d-\d\dT/.test(v) ? date(v) : typeof v === 'number' ? number(v) : String(v))
 const label = (k) => { const s = k.replace(/([A-Z])/g, ' $1').toLowerCase(); return s[0].toUpperCase() + s.slice(1) }
 function Payload({ data }) {
-  const flat = Object.entries(data).flatMap(([k, v]) => (['value', 'changes'].includes(k) && v && typeof v === 'object' ? Object.entries(v) : [[k, v]])).filter(([k]) => !/Id$|^id$|Ids$/.test(k))
+  const flat = Object.entries(data).flatMap(([k, v]) => (['value', 'changes'].includes(k) && v && typeof v === 'object' ? Object.entries(v) : [[k, v]])).filter(([k]) => !/Id$|^id$|Ids$/.test(k) && !(data.whatChanges && ['rules', 'baseVersion'].includes(k)))
   return flat.length ? <Facts cols="sm:grid-cols-2" items={flat.map(([k, v]) => [label(k), <span key={k} className="block max-h-48 overflow-auto whitespace-pre-line">{text(k, v)}</span>])} /> : null
 }
 export function Approvals() {

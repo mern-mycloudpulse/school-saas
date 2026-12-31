@@ -8,6 +8,7 @@ const { authenticate } = require("./lib/auth");
 const { authenticateSchool, schoolGate } = require("./lib/schoolAuth");
 const { getSettings } = require("./lib/settings");
 const { AppError, fail } = require("./lib/util");
+const { rulesForSchool } = require("./services/rules");
 const healthRoutes = require("./routes/health.routes");
 
 const app = express();
@@ -47,7 +48,9 @@ app.use("/api/public", require("./modules/schools").open);
 
 // The School Admin app. Anything added after the gate needs a signed-in School Admin.
 app.use("/api/school/auth", require("./modules/schoolAuth").routes);
-app.use("/api/school", authenticateSchool, schoolGate, (req, res) => res.status(404).json({ status: "error", message: "Route not found" }));
+app.use("/api/school", authenticateSchool, schoolGate);
+app.get("/api/school/admission-rules", async (req, res) => res.json(await rulesForSchool(req.school)));
+app.use("/api/school", (req, res) => res.status(404).json({ status: "error", message: "Route not found" }));
 
 app.use("/api", authenticate, async (req, res, next) => {
   const { maintenance } = await getSettings();
@@ -55,7 +58,7 @@ app.use("/api", authenticate, async (req, res, next) => {
   if (off) fail(503, maintenance.message || "The platform is under maintenance. Please try again later.");
   next();
 });
-for (const name of ["users", "schools", "subscriptions", "billing", "erpModules", "support", "notifications", "settings", "reports"]) app.use("/api", require(`./modules/${name}`).routes);
+for (const name of ["users", "schools", "subscriptions", "billing", "erpModules", "support", "notifications", "settings", "rules", "reports"]) app.use("/api", require(`./modules/${name}`).routes);
 
 app.use((req, res) => {
   res.status(404).json({ status: "error", message: "Route not found" });

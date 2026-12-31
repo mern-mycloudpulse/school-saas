@@ -38,6 +38,29 @@ function Picker({ id, list, value, onChange, many, loading, invalid }) {
   )
 }
 
+/** A small table the person can add rows to. columns: [{ name, label, type, options, optional, value }] */
+function RowsInput({ columns, value, onChange, add }) {
+  const rows = value ?? []
+  const change = (i, name, v) => onChange(rows.map((x, n) => (n === i ? { ...x, [name]: v } : x)))
+  const box = (c, row, i) => {
+    const common = { 'aria-label': `${c.label}, row ${i + 1}`, className: 'input', required: !c.optional, value: row[c.name] ?? '', onChange: (e) => change(i, c.name, e.target.value) }
+    if (c.type === 'checkbox') return <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="size-4 accent-(--brand)" checked={Boolean(row[c.name])} onChange={(e) => change(i, c.name, e.target.checked)} />{c.label}</label>
+    if (c.type === 'select') return <select {...common}><option value="">Choose…</option>{c.options.map(asOption).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select>
+    return <input {...common} type={c.type ?? 'text'} min={c.min} max={c.max} step={c.step} autoComplete="off" />
+  }
+  return (
+    <div className="space-y-3">
+      {rows.map((row, i) => (
+        <div key={i} className="flex items-start gap-2 rounded-lg border border-slate-200 p-3">
+          <div className="grid min-w-0 flex-1 gap-3 sm:grid-cols-2">{columns.map((c) => <div key={c.name} className="min-w-0">{c.type !== 'checkbox' && <span className="mb-1 block text-xs text-slate-500" aria-hidden>{c.label}</span>}{box(c, row, i)}</div>)}</div>
+          <button type="button" aria-label={`Remove row ${i + 1}`} className="rounded p-1 text-slate-500 hover:bg-slate-100" onClick={() => onChange(rows.filter((_, n) => n !== i))}><X size={16} /></button>
+        </div>
+      ))}
+      <button type="button" className="link text-sm" onClick={() => onChange([...rows, Object.fromEntries(columns.map((c) => [c.name, c.value ?? (c.type === 'checkbox' ? false : '')]))])}>{add}</button>
+    </div>
+  )
+}
+
 export function Field({ field, values, set, invalid }) {
   const id = useId()
   const { name, label, type = 'text', required, hint, placeholder, half, min, max } = field
@@ -49,6 +72,7 @@ export function Field({ field, values, set, invalid }) {
   if (type === 'textarea') input = <textarea {...common} rows={field.rows ?? 3} value={value ?? ''} onChange={(e) => change(e.target.value)} />
   else if (type === 'select') input = <select {...common} value={value ?? ''} onChange={(e) => change(e.target.value)}><option value="">{loading ? 'Loading…' : field.none ?? 'Choose…'}</option>{list.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select>
   else if (type === 'search' || type === 'many') input = <Picker id={id} list={list} loading={loading} value={value} onChange={change} many={type === 'many'} invalid={invalid} />
+  else if (type === 'rows') input = <RowsInput columns={field.columns} value={value} onChange={change} add={field.add} />
   else if (type === 'checks')
     input = <div className="flex flex-wrap gap-x-5 gap-y-2 pt-1">{list.map((o) => <label key={o.value} className="flex items-center gap-2 text-sm"><input type="checkbox" className="size-4 accent-(--brand)" checked={(value ?? []).includes(o.value)} onChange={(e) => change(e.target.checked ? [...(value ?? []), o.value] : value.filter((x) => x !== o.value))} />{o.label}</label>)}</div>
   else if (type === 'checkbox')

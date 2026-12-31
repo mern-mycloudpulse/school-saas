@@ -9,7 +9,7 @@ export function toForm(fields, initial = {}) {
     if (f.type === 'money') out[f.name] = v === undefined || v === null ? '' : v / 100
     else if (f.type === 'date') out[f.name] = v ? (/^\d{4}-\d{2}-\d{2}$/.test(v) ? v : dateInput(v)) : ''
     else if (f.type === 'datetime') out[f.name] = dateTimeInput(v)
-    else if (f.type === 'many' || f.type === 'checks') out[f.name] = v ?? []
+    else if (['many', 'checks', 'rows'].includes(f.type)) out[f.name] = v ?? []
     else if (f.type === 'lines') out[f.name] = v ?? [{ description: '', amount: '' }]
     else if (f.type === 'checkbox') out[f.name] = Boolean(v)
     else out[f.name] = v ?? ''

@@ -39,7 +39,7 @@ function ReportView({ name: key }) {
       <div className="no-print flex flex-wrap items-center gap-2">
         {['from', 'to'].map((k) => <label key={k} className="flex items-center gap-1.5 text-xs text-slate-500">{k === 'from' ? 'From' : 'To'}<input type="date" max={today()} className="input w-auto" value={params[k] ?? (k === 'from' ? `${today().slice(0, 8)}01` : today())} onChange={(e) => set({ [k]: e.target.value })} /></label>)}
         <Button small look="quiet" onClick={() => set({ from: daysAgo(89), to: today() })}>Last 90 days</Button><Button small look="quiet" onClick={() => set({ from: daysAgo(364), to: today() })}>Last 12 months</Button>
-        {pick('plan', 'Plan', plans?.map((p) => [p.key, p.name]))}{pick('state', 'State', o?.states.map((s) => [s]))}{pick('board', 'Board', o?.boards.map((s) => [s]))}
+        {pick('plan', 'Plan', plans?.map((p) => [p.key, p.name]))}{pick('state', 'State', o?.states.map((s) => [s]))}{o?.boards.length > 1 && pick('board', 'Board', o.boards.map((s) => [s]))}
       </div>
       <Ready query={query}>{(d) => (
         <>

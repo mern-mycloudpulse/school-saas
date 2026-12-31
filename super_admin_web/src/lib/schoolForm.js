@@ -3,7 +3,7 @@ const f = (name, label, more) => ({ name, label, half: true, ...more })
 
 export const schoolSections = ({ types, boards }) => [
   { title: 'School', fields: [
-    f('name', 'School name', { required: true, half: false }), f('type', 'Type', { type: 'select', options: types, required: true }), f('board', 'Board', { type: 'select', options: boards, required: true }),
+    f('name', 'School name', { required: true, half: false }), f('type', 'Type', { type: 'select', options: types, required: true }), ...(boards.length > 1 ? [f('board', 'Board', { type: 'select', options: boards, required: true })] : []),
     f('registrationNumber', 'Registration or affiliation number'), f('website', 'Website'), f('approxStudents', 'Students (about)', { type: 'number' }), f('approxStaff', 'Staff (about)', { type: 'number' }),
   ] },
   { title: 'Contact', fields: [

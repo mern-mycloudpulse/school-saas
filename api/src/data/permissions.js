@@ -49,6 +49,10 @@ const PERMISSIONS = {
     "support.handle": "Reply to and work on tickets",
     "support.lead": "Assign, merge, escalate and run incidents",
   },
+  Masters: {
+    "rules.view": "See board rules and state age limits",
+    "rules.edit": "Change board rules and state age limits",
+  },
   Reports: {
     "reports.growth": "Growth and trial reports",
     "reports.revenue": "Revenue reports and figures",
@@ -81,7 +85,7 @@ const ALL = Object.values(PERMISSIONS).flatMap((group) => Object.keys(group));
 const VIEW_ALL = [
   "dashboard.view", "billing.status", "billing.view", "users.view", "modules.view",
   "support.view", "reports.growth", "reports.revenue", "reports.usage", "reports.support",
-  "notifications.view", "settings.view", "audit.view",
+  "notifications.view", "settings.view", "audit.view", "rules.view",
 ];
 
 // The seven roles from section 2.1, with access from the agreed permission matrix.
@@ -100,6 +104,7 @@ const ROLES = [
       "reports.growth", "reports.usage", "reports.support", "reports.export",
       "notifications.view", "notifications.send", "notifications.incident", "notifications.templates",
       "settings.general",
+      ...Object.keys(PERMISSIONS.Masters),
     ],
   },
   {

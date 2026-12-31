@@ -974,3 +974,22 @@ model RestoreRequest {
   requestedBy String
   createdAt   DateTime @default(now())
 }
+
+// ───────── Admission rules ─────────
+
+// One row per version, never edited. `scope` is a board such as CBSE, or a state's name for its age limits.
+model RuleVersion {
+  id            String    @id @default(uuid()) @db.Uuid
+  scope         String
+  version       Int
+  rules         Json
+  effectiveFrom DateTime
+  reason        String
+  changedBy     String
+  approvedBy    String?
+  createdAt     DateTime  @default(now())
+  cancelledAt   DateTime?
+  cancelledBy   String?
+
+  @@unique([scope, version])
+}
