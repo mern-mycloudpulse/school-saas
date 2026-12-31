@@ -1,0 +1,922 @@
+generator client {
+  provider        = "prisma-client-js"
+  // Loads related rows in one database trip instead of several.
+  previewFeatures = ["relationJoins"]
+}
+
+// Prisma 7 reads the connection URL from prisma.config.ts, not from this file.
+datasource db {
+  provider = "postgresql"
+}
+
+// All money is stored in paise (1 rupee = 100 paise) to avoid rounding errors.
+
+// ───────── Platform users and access ─────────
+
+model PlatformUser {
+  id              String             @id @default(uuid()) @db.Uuid
+  name            String
+  email           String             @unique
+  phone           String?            @unique
+  passwordHash    String?
+  status          String             @default("INVITED") // INVITED, ACTIVE, DEACTIVATED
+  roles           String[]
+  scope           String             @default("ALL") // ALL, ASSIGNED
+  scopeStates     String[]
+  accessUntil     DateTime?
+  failedAttempts  Int                @default(0)
+  lockedAt        DateTime?
+  inviteTokenHash String?            @unique
+  inviteExpiresAt DateTime?
+  lastLoginAt     DateTime?
+  lastReviewedAt  DateTime?
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+  sessions        Session[]
+  challenges      LoginChallenge[]
+  assignments     SchoolAssignment[]
+  tickets         Ticket[]           @relation("assignee")
+}
+
+model Role {
+  key         String   @id
+  name        String
+  description String
+  permissions String[]
+  isSystem    Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Session {
+  id         String       @id @default(uuid()) @db.Uuid
+  userId     String       @db.Uuid
+  user       PlatformUser @relation(fields: [userId], references: [id])
+  tokenHash  String       @unique
+  ip         String?
+  device     String?
+  lastSeenAt DateTime     @default(now())
+  expiresAt  DateTime
+  reauthAt   DateTime?
+  revokedAt  DateTime?
+  createdAt  DateTime     @default(now())
+
+  @@index([userId])
+}
+
+model LoginChallenge {
+  id         String       @id @default(uuid()) @db.Uuid
+  userId     String       @db.Uuid
+  user       PlatformUser @relation(fields: [userId], references: [id])
+  codeHash   String
+  attempts   Int          @default(0)
+  sends      Int          @default(1)
+  sentAt     DateTime     @default(now())
+  expiresAt  DateTime
+  consumedAt DateTime?
+  createdAt  DateTime     @default(now())
+
+  @@index([userId])
+}
+
+model LoginEvent {
+  id        BigInt   @id @default(autoincrement())
+  userId    String?  @db.Uuid
+  email     String
+  success   Boolean
+  reason    String
+  newDevice Boolean  @default(false)
+  ip        String?
+  device    String?
+  at        DateTime @default(now())
+
+  @@index([at])
+  @@index([userId])
+}
+
+model AccessReview {
+  id         String   @id @default(uuid()) @db.Uuid
+  userId     String   @db.Uuid
+  userName   String
+  reviewerId String   @db.Uuid
+  reviewer   String
+  decision   String // KEEP, CHANGE, REMOVE
+  note       String?
+  at         DateTime @default(now())
+
+  @@index([userId])
+}
+
+// Append-only: a database trigger rejects updates and deletes.
+model AuditLog {
+  id       BigInt   @id @default(autoincrement())
+  at       DateTime @default(now())
+  userId   String?  @db.Uuid
+  userName String
+  roles    String[]
+  action   String
+  entity   String
+  entityId String?
+  schoolId String?  @db.Uuid
+  before   Json?
+  after    Json?
+  reason   String?
+  result   String   @default("SUCCESS") // SUCCESS, FAILURE, BLOCKED
+  ip       String?
+  device   String?
+
+  @@index([at])
+  @@index([schoolId])
+  @@index([userId])
+  @@index([entity, entityId])
+}
+
+// One maker-checker queue for every module.
+model Approval {
+  id            String    @id @default(uuid()) @db.Uuid
+  type          String
+  title         String
+  payload       Json
+  reason        String
+  permission    String
+  strict        Boolean   @default(false)
+  status        String    @default("PENDING") // PENDING, APPROVED, REJECTED, CANCELLED
+  schoolId      String?   @db.Uuid
+  requestedById String?   @db.Uuid
+  requestedBy   String
+  decidedById   String?   @db.Uuid
+  decidedBy     String?
+  decisionNote  String?
+  decidedAt     DateTime?
+  createdAt     DateTime  @default(now())
+
+  @@index([status])
+  @@index([schoolId])
+}
+
+// ───────── Schools ─────────
+
+model School {
+  id                 String              @id @default(uuid()) @db.Uuid
+  code               String              @unique
+  subdomain          String              @unique
+  customDomain       String?
+  name               String
+  previousNames      String[]
+  type               String
+  board              String
+  registrationNumber String?
+  address            String
+  city               String
+  state              String
+  pincode            String?
+  phone              String
+  email              String
+  website            String?
+  approxStudents     Int                 @default(0)
+  approxStaff        Int                 @default(0)
+  planInterest       String?
+  billingName        String?
+  billingAddress     String?
+  taxNumber          String?
+  language           String              @default("en")
+  promoOptOut        Boolean             @default(false)
+  source             String              @default("PLATFORM") // PLATFORM, SELF
+  status             String              @default("REGISTERED")
+  statusReason       String?
+  verifiedAt         DateTime?
+  goLiveException    Boolean             @default(false)
+  consentBy          String?
+  consentAt          DateTime?
+  isTest             Boolean             @default(false)
+  flagged            Boolean             @default(false)
+  tags               String[]
+  creditBalance      Int                 @default(0)
+  cancelledAt        DateTime?
+  exportUntil        DateTime?
+  retentionUntil     DateTime?
+  exportedAt         DateTime?
+  graceEndsAt        DateTime?
+  createdAt          DateTime            @default(now())
+  updatedAt          DateTime            @updatedAt
+  branches           Branch[]
+  users              SchoolUser[]
+  documents          SchoolDocument[]
+  notes              SchoolNote[]
+  statusHistory      SchoolStatusEvent[]
+  onboarding         OnboardingItem[]
+  assignments        SchoolAssignment[]
+  subscription       Subscription?
+  usage              SchoolUsage?
+  invoices           Invoice[]
+  payments           Payment[]
+  ledger             LedgerEntry[]
+  overrides          ModuleOverride[]
+  tickets            Ticket[]
+  impersonations     Impersonation[]
+  acceptances        LegalAcceptance[]
+
+  @@index([status])
+  @@index([createdAt])
+}
+
+// School codes and subdomains are never given to another school.
+model ReservedIdentifier {
+  value     String   @id
+  kind      String // CODE, SUBDOMAIN
+  schoolId  String   @db.Uuid
+  createdAt DateTime @default(now())
+}
+
+model Branch {
+  id        String   @id @default(uuid()) @db.Uuid
+  schoolId  String   @db.Uuid
+  school    School   @relation(fields: [schoolId], references: [id])
+  name      String
+  city      String
+  isMain    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([schoolId])
+}
+
+// Accounts that sign in to the school panel. They can never sign in to this panel.
+model SchoolUser {
+  id              String    @id @default(uuid()) @db.Uuid
+  schoolId        String    @db.Uuid
+  school          School    @relation(fields: [schoolId], references: [id])
+  name            String
+  email           String    @unique
+  phone           String    @unique
+  designation     String?
+  role            String    @default("SCHOOL_ADMIN")
+  isOwner         Boolean   @default(false)
+  status          String    @default("INVITED") // INVITED, ACTIVE, DEACTIVATED
+  passwordHash    String?
+  inviteTokenHash String?   @unique
+  inviteExpiresAt DateTime?
+  lastLoginAt     DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@index([schoolId])
+}
+
+model SchoolDocument {
+  id         String    @id @default(uuid()) @db.Uuid
+  schoolId   String    @db.Uuid
+  school     School    @relation(fields: [schoolId], references: [id])
+  type       String
+  fileName   String
+  storedName String
+  mime       String
+  size       Int
+  status     String    @default("PENDING") // PENDING, APPROVED, REJECTED
+  reason     String?
+  reviewedBy String?
+  reviewedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([schoolId])
+}
+
+model SchoolNote {
+  id        String   @id @default(uuid()) @db.Uuid
+  schoolId  String   @db.Uuid
+  school    School   @relation(fields: [schoolId], references: [id])
+  body      String
+  author    String
+  createdAt DateTime @default(now())
+
+  @@index([schoolId])
+}
+
+model SchoolStatusEvent {
+  id          String   @id @default(uuid()) @db.Uuid
+  schoolId    String   @db.Uuid
+  school      School   @relation(fields: [schoolId], references: [id])
+  from        String?
+  to          String
+  reason      String
+  by          String
+  effectiveAt DateTime @default(now())
+  createdAt   DateTime @default(now())
+
+  @@index([schoolId])
+  @@index([to, effectiveAt])
+}
+
+model OnboardingItem {
+  id       String    @id @default(uuid()) @db.Uuid
+  schoolId String    @db.Uuid
+  school   School    @relation(fields: [schoolId], references: [id])
+  key      String
+  label    String
+  sort     Int
+  doneAt   DateTime?
+  doneBy   String?
+
+  @@unique([schoolId, key])
+}
+
+model SchoolAssignment {
+  id       String       @id @default(uuid()) @db.Uuid
+  schoolId String       @db.Uuid
+  school   School       @relation(fields: [schoolId], references: [id])
+  userId   String       @db.Uuid
+  user     PlatformUser @relation(fields: [userId], references: [id])
+  until    DateTime?
+
+  @@unique([schoolId, userId])
+  @@index([userId])
+}
+
+model Impersonation {
+  id        String    @id @default(uuid()) @db.Uuid
+  schoolId  String    @db.Uuid
+  school    School    @relation(fields: [schoolId], references: [id])
+  userId    String    @db.Uuid
+  userName  String
+  ticketId  String?   @db.Uuid
+  reason    String
+  status    String    @default("APPROVED") // APPROVED, ACTIVE, ENDED
+  startedAt DateTime?
+  expiresAt DateTime?
+  endedAt   DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([schoolId])
+  @@index([userId])
+}
+
+// Filled by the school panel. Personal data is never stored here, only counts.
+model SchoolUsage {
+  schoolId       String    @id @db.Uuid
+  school         School    @relation(fields: [schoolId], references: [id])
+  students       Int       @default(0)
+  parents        Int       @default(0)
+  teachers       Int       @default(0)
+  staff          Int       @default(0)
+  activeUsers    Int       @default(0)
+  storageMb      Int       @default(0)
+  smsUsed        Int       @default(0)
+  modulesUsed    String[]
+  attendanceDays Int       @default(0)
+  lastActiveAt   DateTime?
+  updatedAt      DateTime  @updatedAt
+}
+
+// ───────── Plans and subscriptions ─────────
+
+model Plan {
+  id           String        @id @default(uuid()) @db.Uuid
+  key          String        @unique
+  name         String
+  description  String
+  status       String        @default("DRAFT") // DRAFT, PUBLISHED, RETIRED
+  isCustom     Boolean       @default(false)
+  schoolId     String?       @db.Uuid
+  supportLevel String        @default("STANDARD") // STANDARD, PRIORITY
+  whiteLabel   Boolean       @default(false)
+  sort         Int           @default(0)
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  versions     PlanVersion[]
+}
+
+model PlanVersion {
+  id            String         @id @default(uuid()) @db.Uuid
+  planId        String         @db.Uuid
+  plan          Plan           @relation(fields: [planId], references: [id])
+  version       Int
+  monthly       Int
+  quarterly     Int
+  annual        Int
+  setupFee      Int            @default(0)
+  students      Int
+  staff         Int
+  branches      Int
+  storageGb     Int
+  smsCredits    Int
+  modules       String[]
+  effectiveFrom DateTime       @default(now())
+  createdBy     String
+  createdAt     DateTime       @default(now())
+  subscriptions Subscription[]
+
+  @@unique([planId, version])
+}
+
+model AddOn {
+  id        String              @id @default(uuid()) @db.Uuid
+  key       String              @unique
+  name      String
+  monthly   Int
+  moduleKey String?
+  limitKey  String? // students, staff, branches, storageGb, smsCredits
+  limitQty  Int                 @default(0)
+  active    Boolean             @default(true)
+  createdAt DateTime            @default(now())
+  items     SubscriptionAddOn[]
+}
+
+model Subscription {
+  id              String              @id @default(uuid()) @db.Uuid
+  schoolId        String              @unique @db.Uuid
+  school          School              @relation(fields: [schoolId], references: [id])
+  planVersionId   String              @db.Uuid
+  planVersion     PlanVersion         @relation(fields: [planVersionId], references: [id])
+  cycle           String              @default("MONTHLY") // MONTHLY, QUARTERLY, ANNUAL
+  status          String // PENDING, TRIAL, ACTIVE, DUE, GRACE, EXPIRED, CANCELLED
+  trialEndsAt     DateTime?
+  trialUsed       Boolean             @default(false)
+  startedAt       DateTime?
+  periodStart     DateTime?
+  periodEnd       DateTime?
+  autoRenew       Boolean             @default(true)
+  discountPercent Int                 @default(0)
+  discountUntil   DateTime?
+  couponCode      String?
+  nextPlanId      String?             @db.Uuid
+  nextCycle       String?
+  nextAt          DateTime?
+  cancelAt        DateTime?
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+  addOns          SubscriptionAddOn[]
+
+  @@index([status])
+  @@index([planVersionId])
+}
+
+model SubscriptionAddOn {
+  id             String       @id @default(uuid()) @db.Uuid
+  subscriptionId String       @db.Uuid
+  subscription   Subscription @relation(fields: [subscriptionId], references: [id])
+  addOnId        String       @db.Uuid
+  addOn          AddOn        @relation(fields: [addOnId], references: [id])
+  quantity       Int          @default(1)
+  status         String       @default("PENDING") // PENDING, ACTIVE, ENDED
+  startedAt      DateTime?
+  endsAt         DateTime?
+
+  @@index([subscriptionId])
+  @@index([addOnId])
+}
+
+// Every change to a subscription, with its effect on MRR. Reports read from here.
+model SubscriptionEvent {
+  id          String   @id @default(uuid()) @db.Uuid
+  schoolId    String   @db.Uuid
+  type        String // TRIAL_STARTED, TRIAL_EXTENDED, TRIAL_ENDED, CONVERTED, STARTED, RENEWED, UPGRADED, DOWNGRADED, ADDON, EXPIRED, CANCELLED, REACTIVATED
+  detail      String
+  mrrBefore   Int      @default(0)
+  mrrAfter    Int      @default(0)
+  by          String
+  reason      String?
+  effectiveAt DateTime @default(now())
+
+  @@index([schoolId])
+  @@index([type, effectiveAt])
+}
+
+model Coupon {
+  id         String             @id @default(uuid()) @db.Uuid
+  code       String             @unique
+  kind       String // PERCENT, FIXED
+  value      Int
+  validFrom  DateTime           @default(now())
+  validUntil DateTime
+  maxUses    Int
+  active     Boolean            @default(true)
+  createdBy  String
+  createdAt  DateTime           @default(now())
+  uses       CouponRedemption[]
+}
+
+model CouponRedemption {
+  id        String   @id @default(uuid()) @db.Uuid
+  couponId  String   @db.Uuid
+  coupon    Coupon   @relation(fields: [couponId], references: [id])
+  schoolId  String   @db.Uuid
+  invoiceId String?  @db.Uuid
+  at        DateTime @default(now())
+
+  @@unique([couponId, schoolId])
+}
+
+// ───────── Billing ─────────
+
+model NumberSeries {
+  key  String @id
+  last Int    @default(0)
+}
+
+model Invoice {
+  id             String              @id @default(uuid()) @db.Uuid
+  number         String?             @unique
+  schoolId       String              @db.Uuid
+  school         School              @relation(fields: [schoolId], references: [id])
+  type           String // SUBSCRIPTION, RENEWAL, UPGRADE, ADDON, SETUP, MANUAL
+  status         String              @default("DRAFT") // DRAFT, ISSUED, PARTIAL, PAID, OVERDUE, CANCELLED, WRITTEN_OFF
+  lines          Json
+  subtotal       Int
+  discount       Int                 @default(0)
+  taxRate        Float
+  tax            Int
+  total          Int
+  paid           Int                 @default(0)
+  credited       Int                 @default(0)
+  recurring      Int                 @default(0)
+  periodStart    DateTime?
+  periodEnd      DateTime?
+  issuedAt       DateTime?
+  dueAt          DateTime?
+  paidAt         DateTime?
+  parties        Json?
+  apply          Json?
+  appliedAt      DateTime?
+  couponCode     String?
+  paymentLinkId  String?             @unique
+  paymentLinkUrl String?
+  reminders      String[]
+  createdBy      String
+  createdAt      DateTime            @default(now())
+  allocations    PaymentAllocation[]
+  creditNotes    CreditNote[]
+
+  @@index([schoolId])
+  @@index([status, dueAt])
+}
+
+model Payment {
+  id              String              @id @default(uuid()) @db.Uuid
+  schoolId        String              @db.Uuid
+  school          School              @relation(fields: [schoolId], references: [id])
+  invoiceId       String?             @db.Uuid
+  amount          Int
+  method          String // RAZORPAY, BANK, CHEQUE, CASH
+  reference       String              @unique
+  status          String              @default("PENDING") // PENDING, VERIFIED, REJECTED, REVERSED
+  receivedAt      DateTime
+  proofFile       String?
+  note            String?
+  recordedBy      String
+  verifiedBy      String?
+  verifiedAt      DateTime?
+  rejectionReason String?
+  reconciledAt    DateTime?
+  createdAt       DateTime            @default(now())
+  allocations     PaymentAllocation[]
+
+  @@index([schoolId])
+  @@index([status])
+}
+
+model PaymentAllocation {
+  id        String  @id @default(uuid()) @db.Uuid
+  paymentId String  @db.Uuid
+  payment   Payment @relation(fields: [paymentId], references: [id])
+  invoiceId String  @db.Uuid
+  invoice   Invoice @relation(fields: [invoiceId], references: [id])
+  amount    Int
+
+  @@index([paymentId])
+  @@index([invoiceId])
+}
+
+model CreditNote {
+  id           String    @id @default(uuid()) @db.Uuid
+  number       String    @unique
+  invoiceId    String    @db.Uuid
+  invoice      Invoice   @relation(fields: [invoiceId], references: [id])
+  schoolId     String    @db.Uuid
+  amount       Int
+  tax          Int       @default(0)
+  refundAmount Int       @default(0)
+  refundStatus String    @default("NONE") // NONE, PENDING, DONE, FAILED
+  refundRef    String?
+  reason       String
+  requestedBy  String
+  approvedBy   String
+  refundedAt   DateTime?
+  createdAt    DateTime  @default(now())
+
+  @@index([invoiceId])
+  @@index([schoolId])
+}
+
+model LedgerEntry {
+  id          BigInt   @id @default(autoincrement())
+  schoolId    String   @db.Uuid
+  school      School   @relation(fields: [schoolId], references: [id])
+  at          DateTime @default(now())
+  type        String // INVOICE, PAYMENT, CREDIT_NOTE, REFUND, WRITE_OFF, REVERSAL
+  reference   String
+  description String
+  debit       Int      @default(0)
+  credit      Int      @default(0)
+
+  @@index([schoolId, at])
+}
+
+model ReconciliationItem {
+  id         String    @id @default(uuid()) @db.Uuid
+  source     String // RAZORPAY, BANK
+  reference  String
+  amount     Int
+  settledAt  DateTime
+  status     String // MATCHED, MISMATCH, UNMATCHED, RESOLVED
+  paymentId  String?   @db.Uuid
+  note       String?
+  resolvedBy String?
+  resolvedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@unique([source, reference])
+  @@index([status])
+}
+
+// ───────── Modules ─────────
+
+model ErpModule {
+  key         String   @id
+  name        String
+  group       String // CORE, STANDARD, OPTIONAL
+  description String
+  needs       String[]
+  sort        Int
+  maintenance Boolean  @default(false)
+  notice      String?
+}
+
+model ModuleOverride {
+  id         String    @id @default(uuid()) @db.Uuid
+  schoolId   String    @db.Uuid
+  school     School    @relation(fields: [schoolId], references: [id])
+  moduleKey  String
+  enabled    Boolean
+  reason     String
+  endsAt     DateTime?
+  active     Boolean   @default(true)
+  approvedBy String
+  warned     String[]
+  createdAt  DateTime  @default(now())
+  endedAt    DateTime?
+
+  @@index([schoolId, active])
+}
+
+model FeatureFlag {
+  key         String   @id
+  name        String
+  description String
+  enabledAll  Boolean  @default(false)
+  schoolIds   String[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+// ───────── Support ─────────
+
+model Ticket {
+  id             String          @id @default(uuid()) @db.Uuid
+  number         String          @unique
+  schoolId       String          @db.Uuid
+  school         School          @relation(fields: [schoolId], references: [id])
+  subject        String
+  description    String
+  category       String
+  priority       String
+  moduleKey      String?
+  source         String          @default("AGENT") // PANEL, EMAIL, AGENT
+  status         String          @default("NEW")
+  level          Int             @default(1) // 1 agent, 2 lead, 3 owner
+  assigneeId     String?         @db.Uuid
+  assignee       PlatformUser?   @relation("assignee", fields: [assigneeId], references: [id])
+  invoiceId      String?         @db.Uuid
+  incidentId     String?         @db.Uuid
+  incident       Incident?       @relation(fields: [incidentId], references: [id])
+  mergedIntoId   String?         @db.Uuid
+  previousId     String?         @db.Uuid
+  respondBy      DateTime
+  resolveBy      DateTime
+  respondedAt    DateTime?
+  pausedAt       DateTime?
+  waitReminders  Int             @default(0)
+  breached       Boolean         @default(false)
+  breachWarned   Boolean         @default(false)
+  resolutionNote String?
+  resolvedAt     DateTime?
+  closedAt       DateTime?
+  rating         Int?
+  ratingComment  String?
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+  messages       TicketMessage[]
+
+  @@index([schoolId])
+  @@index([status])
+  @@index([assigneeId])
+  @@index([incidentId])
+}
+
+model TicketMessage {
+  id         String   @id @default(uuid()) @db.Uuid
+  ticketId   String   @db.Uuid
+  ticket     Ticket   @relation(fields: [ticketId], references: [id])
+  kind       String // REPLY, INTERNAL, SYSTEM
+  fromSchool Boolean  @default(false)
+  author     String
+  body       String
+  fileName   String?
+  storedName String?
+  createdAt  DateTime @default(now())
+
+  @@index([ticketId])
+}
+
+model Incident {
+  id        String    @id @default(uuid()) @db.Uuid
+  title     String
+  status    String    @default("OPEN") // OPEN, MONITORING, CLOSED
+  impact    String
+  updates   Json      @default("[]")
+  cause     String?
+  createdBy String
+  createdAt DateTime  @default(now())
+  closedAt  DateTime?
+  tickets   Ticket[]
+}
+
+model Article {
+  id        String   @id @default(uuid()) @db.Uuid
+  title     String
+  category  String
+  body      String
+  status    String   @default("DRAFT") // DRAFT, PUBLISHED
+  updatedBy String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model CannedResponse {
+  id    String @id @default(uuid()) @db.Uuid
+  title String
+  body  String
+}
+
+// ───────── Notifications ─────────
+
+model Announcement {
+  id          String     @id @default(uuid()) @db.Uuid
+  title       String
+  body        String
+  type        String // CRITICAL, SERVICE, PROMOTIONAL
+  kind        String     @default("GENERAL") // GENERAL, MAINTENANCE, INCIDENT, CORRECTION
+  channels    String[]
+  target      Json
+  status      String     @default("DRAFT") // DRAFT, PENDING, SCHEDULED, SENT, CANCELLED
+  needsAck    Boolean    @default(false)
+  schoolCount Int        @default(0)
+  recipients  Int        @default(0)
+  scheduledAt DateTime?
+  bannerUntil DateTime?
+  startsAt    DateTime?
+  minutes     Int?
+  withdrawnAt DateTime?
+  sentAt      DateTime?
+  createdBy   String
+  createdAt   DateTime   @default(now())
+  deliveries  Delivery[]
+
+  @@index([status])
+}
+
+model Delivery {
+  id             String        @id @default(uuid()) @db.Uuid
+  announcementId String?       @db.Uuid
+  announcement   Announcement? @relation(fields: [announcementId], references: [id])
+  template       String?
+  schoolId       String?       @db.Uuid
+  channel        String // EMAIL, BANNER, SMS, WHATSAPP, PUSH
+  recipient      String
+  subject        String
+  body           String
+  status         String        @default("QUEUED") // QUEUED, SENT, FAILED, SKIPPED
+  error          String?
+  attempts       Int           @default(0)
+  nextTryAt      DateTime      @default(now())
+  sentAt         DateTime?
+  readAt         DateTime?
+  ackAt          DateTime?
+  createdAt      DateTime      @default(now())
+
+  @@index([status, nextTryAt])
+  @@index([announcementId])
+  @@index([schoolId])
+  @@index([createdAt])
+}
+
+model Template {
+  key       String   @id
+  name      String
+  group     String // BILLING, SCHOOL, SUPPORT, SYSTEM
+  subject   String
+  body      String
+  variables String[]
+  critical  Boolean  @default(false)
+  version   Int      @default(1)
+  updatedAt DateTime @updatedAt
+}
+
+// ───────── Reports and settings ─────────
+
+model ReportSchedule {
+  id        String    @id @default(uuid()) @db.Uuid
+  report    String
+  frequency String // DAILY, WEEKLY, MONTHLY
+  userIds   String[]
+  active    Boolean   @default(true)
+  nextRunAt DateTime
+  lastRunAt DateTime?
+  createdBy String
+  createdAt DateTime  @default(now())
+}
+
+model ExportLog {
+  id      String   @id @default(uuid()) @db.Uuid
+  name    String
+  filters Json
+  rows    Int
+  user    String
+  userId  String?  @db.Uuid
+  at      DateTime @default(now())
+
+  @@index([at])
+}
+
+model Setting {
+  key       String   @id // general, branding, tax, billing, security, support, retention, maintenance, health
+  value     Json
+  version   Int      @default(1)
+  updatedAt DateTime @updatedAt
+}
+
+model SettingVersion {
+  id      String   @id @default(uuid()) @db.Uuid
+  key     String
+  version Int
+  value   Json
+  reason  String
+  by      String
+  at      DateTime @default(now())
+
+  @@unique([key, version])
+}
+
+model Integration {
+  key        String    @id
+  name       String
+  purpose    String
+  enabled    Boolean   @default(false)
+  lastTestAt DateTime?
+  lastTestOk Boolean?
+  lastError  String?
+}
+
+model LegalDocument {
+  id          String            @id @default(uuid()) @db.Uuid
+  type        String // TERMS, PRIVACY, DPA, CONSENT
+  version     Int
+  title       String
+  body        String
+  effectiveAt DateTime
+  publishedBy String
+  createdAt   DateTime          @default(now())
+  acceptances LegalAcceptance[]
+
+  @@unique([type, version])
+}
+
+model LegalAcceptance {
+  id         String        @id @default(uuid()) @db.Uuid
+  documentId String        @db.Uuid
+  document   LegalDocument @relation(fields: [documentId], references: [id])
+  schoolId   String        @db.Uuid
+  school     School        @relation(fields: [schoolId], references: [id])
+  person     String
+  at         DateTime      @default(now())
+
+  @@unique([documentId, schoolId])
+  @@index([schoolId])
+}
+
+model RestoreRequest {
+  id          String   @id @default(uuid()) @db.Uuid
+  target      String
+  reason      String
+  status      String   @default("APPROVED") // APPROVED, RESTORED, VERIFIED, SWITCHED
+  requestedBy String
+  createdAt   DateTime @default(now())
+}
